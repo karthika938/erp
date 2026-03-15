@@ -1,0 +1,88 @@
+version: "3.9"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: Kart@12345
+      MYSQL_DATABASE: accllp
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/initdb:/docker-entrypoint-initdb.d
+    networks:
+      - app-network
+
+  backend-app:
+    build: ./backend
+    container_name: backend-app
+    command: python app.py
+    environment:
+      - FLASK_ENV=development
+      - UPLOAD_FOLDER=/app/uploads
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mysql
+    volumes:
+      - ./backend:/app
+      - ./backend/uploads:/app/uploads
+    networks:
+      - app-network
+
+  backend-server:
+    build: ./backend
+    container_name: backend-server
+    command: python server.py
+    ports:
+      - "5001:5001"
+    depends_on:
+      - mysql
+    volumes:
+      - ./backend:/app
+      - ./backend/uploads:/app/uploads   # ✅ Added
+    networks:
+      - app-network
+
+  backend-app1:
+    build: ./backend
+    container_name: backend-app1
+    command: python app1.py
+    ports:
+      - "5003:5003"
+    depends_on:
+      - mysql
+    volumes:
+      - ./backend:/app
+      - ./backend/uploads:/app/uploads   # ✅ Added
+    networks:
+      - app-network
+
+  frontend:
+    build: 
+       context: ./Frontend
+       args:
+         - REACT_APP_API_URL=http://backend-app:5000
+    container_name: frontend-app
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend-app
+    environment:
+       # ✅ Fixed
+      - CHOKIDAR_USEPOLLING=true
+    volumes:
+      - ./Frontend:/app
+      - /app/node_modules
+    networks:
+      - app-network
+
+volumes:
+  mysql_data:
+
+networks:
+  app-network:
+    driver: bridge
